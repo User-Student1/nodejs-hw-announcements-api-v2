@@ -94,6 +94,13 @@ describe('POST /auth/login (integration)', () => {
 })
 
 describe('GET /auth/me (integration)', () => {
+  it('returns 401 when the user from a valid token no longer exists', async () => {
+    const { accessToken } = createTokens(999999)
+    const res = await request(app).get('/auth/me').set('Authorization', `Bearer ${accessToken}`)
+
+    expect(res.status).toBe(401)
+    expect(res.body.error).toBe('User not found')
+  })
   it('returns 401 without an access token', async () => {
     const res = await request(app).get('/auth/me')
 
