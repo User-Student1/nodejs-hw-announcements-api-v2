@@ -93,7 +93,40 @@ describe('POST /auth/login (integration)', () => {
   })
 })
 
+describe('Login and token rotation (integration)', () => {
+  it('returns 200 with a token pair for correct credentials', async () => {
+    const res = await request(app)
+      .post('/auth/login')
+      .send({ username: testUser.username, password: testUser.password })
+
+    expect(res.status).toBe(200)
+    expect(res.body.accessToken).toBeTypeOf('string')
+    expect(res.body.refreshToken).toBeTypeOf('string')
+  })
+
+  it('rotates the refresh token: the old one stops working', async () => {
+    const login = await request(app)
+      .post('/auth/login')
+      .send({ username: testUser.username, password: testUser.password })
+    const oldRefreshToken = login.body.refreshToken
+
+    const first = await request(app).post('/auth/refresh').send({ refreshToken: oldRefreshToken })
+    expect(first.status).toBe(200)
+    expect(first.body.refreshToken).not.toBe(oldRefreshToken)
+
+    const second = await request(app).post('/auth/refresh').send({ refreshToken: oldRefreshToken })
+    expect(second.status).toBe(401)
+  })
+})
+
 describe('GET /auth/me (integration)', () => {
+  it('returns 401 when the user from a valid token no longer exists', async () => {
+    const { accessToken } = createTokens(999999)
+    const res = await request(app).get('/auth/me').set('Authorization', `Bearer ${accessToken}`)
+
+    expect(res.status).toBe(401)
+    expect(res.body.error).toBe('User not found')
+  })
   it('returns 401 without an access token', async () => {
     const res = await request(app).get('/auth/me')
 
