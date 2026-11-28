@@ -85,20 +85,21 @@ export async function login(req: Request, res: Response) {
     throw createHttpError(401, 'Invalid credentials')
   }
 
-  logger.info({ userId: user.id, username: user.username }, 'User logged in')
-
-  // 3. Replace the old refresh token with a new one
-  await prisma.refreshToken.deleteMany({ where: { userId: user.id } })
+  // 3. Replace the old refresh token with a new one in ONE transaction:
+  //    either both queries succeed or neither does
   const tokens = createTokens(user.id)
-  await prisma.refreshToken.create({
-    data: { token: tokens.refreshToken, userId: user.id },
-  })
+  await prisma.$transaction([
+    prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
+    prisma.refreshToken.create({ data: { token: tokens.refreshToken, userId: user.id } }),
+  ])
 
+  logger.info({ userId: user.id, username: user.username }, 'User logged in')
   res.json({
     user: { id: user.id, username: user.username, email: user.email, name: user.name },
     ...tokens,
   })
 }
+
 // GET /auth/me (protected)
 export async function me(req: Request, res: Response) {
   const user = await prisma.user.findUnique({
@@ -139,17 +140,19 @@ export async function refresh(req: Request, res: Response) {
     throw createHttpError(401, 'Invalid refresh token')
   }
 
-  // 3. Rotation: delete the old token...
-  const deleted = await prisma.refreshToken.deleteMany({ where: { id: stored.id } })
-  if (deleted.count === 0) {
-    throw createHttpError(401, 'Invalid refresh token')
-  }
-
-  // ...and issue a new pair, storing the new refresh token
+  // 3. Rotation in ONE transaction: delete the old token and store the new one.
+  //    If the old token was already used by a parallel request, nothing is saved.
   const tokens = createTokens(stored.userId)
-  await prisma.refreshToken.create({
-    data: { token: tokens.refreshToken, userId: stored.userId },
+  await prisma.$transaction(async (tx) => {
+    const deleted = await tx.refreshToken.deleteMany({ where: { id: stored.id } })
+    if (deleted.count === 0) {
+      throw createHttpError(401, 'Invalid refresh token')
+    }
+    await tx.refreshToken.create({
+      data: { token: tokens.refreshToken, userId: stored.userId },
+    })
   })
 
+  logger.info({ userId: stored.userId }, 'Tokens refreshed')
   res.json(tokens)
 }
