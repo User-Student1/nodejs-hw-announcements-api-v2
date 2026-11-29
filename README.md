@@ -9,7 +9,7 @@ Anonymous visitors can browse and view announcements. Registered users can creat
 
 - **Security**: helmet (secure HTTP headers), CORS (only origins from `ALLOWED_ORIGINS`), rate limiting on auth routes (10 requests per IP per 15 minutes, then `429`)
 - **Logging**: pino + pino-http. Every HTTP request is logged; controllers log registration, login, logout, failed logins, announcement create/update/delete and photo uploads. Tokens and passwords are redacted from logs
-- **Photos**: `POST` and `PATCH /announcements` accept `multipart/form-data` with an optional `image` file. Multer stores it temporarily in `uploads/`, it is uploaded to Cloudinary, the local file is deleted, and only the image URL is saved in the database (`imageUrl`, optional)
+- **Photos**: `POST` and `PATCH /announcements` accept `multipart/form-data` with an optional `image` file. Multer stores it temporarily in `uploads/`, it is uploaded to Cloudinary, the local file is deleted, and only the image URL is saved in the database (`imageUrl`, optional). When a photo is replaced or the announcement is deleted, the old image is removed from Cloudinary
 - **Tests**: Vitest + Supertest (unit and integration tests)
 
 ## Tech stack
