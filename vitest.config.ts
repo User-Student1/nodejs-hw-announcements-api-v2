@@ -14,5 +14,9 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
     },
+    // Guard against the main database, runs before each test file
+    setupFiles: ['./tests/setup.ts'],
+    // Test files share one database, so run them one at a time
+    fileParallelism: false,
   },
 })
