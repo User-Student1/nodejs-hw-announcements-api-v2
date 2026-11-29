@@ -6,6 +6,11 @@ import app from '../app.ts'
 import prisma from '../prisma/client.ts'
 import { createTokens } from '../src/controllers/auth.controller.ts'
 
+// Safety net: never run tests against the main database
+if (!process.env.DATABASE_URL?.includes('_test')) {
+  throw new Error('Tests must use the test database: DATABASE_URL must point to a *_test database')
+}
+
 // Unique test user for every run
 const stamp = Date.now()
 const testUser = {

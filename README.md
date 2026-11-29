@@ -53,6 +53,7 @@ Copy `.env.example` to `.env` and fill in real values:
 | `DATABASE_URL` | PostgreSQL connection string |
 | `JWT_SECRET` | Long random string used to sign tokens |
 | `ALLOWED_ORIGINS` | Comma-separated list of origins allowed by CORS |
+| `TEST_DATABASE_URL` | Separate database used only by tests |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
 | `CLOUDINARY_API_KEY` | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret |
@@ -89,7 +90,18 @@ npm run dev
 npm test
 ```
 
-`npm test` starts Vitest in watch mode; use `npm test -- --run` to run once. Integration tests need the database to be running. In test mode the server does not start, logs are silent and rate limiting is disabled.
+`npm test` starts Vitest in watch mode; use `npm test -- --run` to run once. Integration tests need the database to be running.
+
+Tests use a **separate database** (`TEST_DATABASE_URL`), so they can never touch real data. Create it once and apply migrations to it:
+
+```powershell
+docker exec -it postgres-hw psql -U user -d announcements -c "CREATE DATABASE announcements_test;"
+$env:DATABASE_URL = "postgresql://user:password@localhost:5432/announcements_test?schema=public"
+npx prisma migrate deploy
+Remove-Item Env:DATABASE_URL
+```
+
+Run `npx prisma migrate deploy` against the test database again after adding new migrations. If `DATABASE_URL` in test mode does not point to a `*_test` database, the tests refuse to start. In test mode the server does not start, logs are silent and rate limiting is disabled.
 
 ## Endpoints
 
